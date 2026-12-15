@@ -93,3 +93,12 @@ src/
 3. Run `npm run release` with `GH_TOKEN` set.
 
 Every installed copy checks for updates on launch and prompts the user before downloading or installing — no separate distribution step is needed beyond publishing the release.
+
+## Releasing
+
+1. Bump `version` in `package.json` and commit.
+2. `git tag vX.Y.Z && git push origin vX.Y.Z`
+
+GitHub Actions builds the Windows installer and the Linux AppImage/deb in parallel and attaches them (plus the `latest*.yml` update metadata) to one GitHub Release. The tag must match the `package.json` version. Installed apps pick the update up within a few hours.
+
+Errors are logged to `error.log` in the app's logs folder (Windows: `%APPDATA%\Primacy Stability Monitor\logs`).

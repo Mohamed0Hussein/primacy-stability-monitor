@@ -15,46 +15,48 @@ import { AppLayout } from './layout/AppLayout';
 import { AuthProvider } from './contexts/AuthProvider';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { RouteBoundary } from './components/RouteBoundary';
+import { reportRenderError } from './utils/errorLogging';
 
 const queryClient = new QueryClient();
 
 function App() {
   return (
-    <ErrorBoundary>
+    <ErrorBoundary onError={reportRenderError}>
       <AppProviders>
         <Router>
           <AppLayout>
             <Routes>
               <Route path={ROUTE_PATHS.HOME} element={<Navigate to={ROUTE_PATHS.LOGIN} replace />} />
-              <Route path={ROUTE_PATHS.LOGIN} element={<Login />} />
+              <Route path={ROUTE_PATHS.LOGIN} element={<RouteBoundary><Login /></RouteBoundary>} />
               <Route path={ROUTE_PATHS.DASHBOARD} element={
                 <ProtectedRoute>
-                  <Dashboard />
+                  <RouteBoundary><Dashboard /></RouteBoundary>
                 </ProtectedRoute>
               } />
               <Route path={ROUTE_PATHS.INSERT_PRODUCT} element={
                 <ProtectedRoute>
-                  <InsertNewProduct />
+                  <RouteBoundary><InsertNewProduct /></RouteBoundary>
                 </ProtectedRoute>
               } />
               <Route path={ROUTE_PATHS.PRODUCTS_UNDER_TESTING} element={
                 <ProtectedRoute>
-                  <ProductsUnderTesting />
+                  <RouteBoundary><ProductsUnderTesting /></RouteBoundary>
                 </ProtectedRoute>
               } />
               <Route path={ROUTE_PATHS.WITHDRAWAL_LIST} element={
                 <ProtectedRoute>
-                  <WithdrawalList />
+                  <RouteBoundary><WithdrawalList /></RouteBoundary>
                 </ProtectedRoute>
               } />
               <Route path={ROUTE_PATHS.TEST_DETAILS} element={
                 <ProtectedRoute>
-                  <TestDetails />
+                  <RouteBoundary><TestDetails /></RouteBoundary>
                 </ProtectedRoute>
               } />
               <Route path={ROUTE_PATHS.STABILITY_REPORT} element={
                 <ProtectedRoute>
-                  <StabilityReport />
+                  <RouteBoundary><StabilityReport /></RouteBoundary>
                 </ProtectedRoute>
               } />
               <Route path="*" element={<Navigate to={ROUTE_PATHS.DASHBOARD} replace />} />

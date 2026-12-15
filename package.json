@@ -4,7 +4,10 @@
   "version": "1.2.1",
   "type": "module",
   "main": "src/electron-start.js",
-  "author": "Mohamed0Hussein",
+  "author": {
+    "name": "Mohamed0Hussein",
+    "email": "Mohamed0Hussein@users.noreply.github.com"
+  },
   "description": "Stability Monitor Application for primacy laboratories",
   "repository": {
     "type": "git",
@@ -21,7 +24,8 @@
     "dist": "npm run build && electron-builder",
     "dist:win": "npm run build && electron-builder --win --x64",
     "release": "npm run build && electron-builder --publish always",
-    "release:win": "npm run build && electron-builder --win --x64 --publish always"
+    "release:win": "npm run build && electron-builder --win --x64 --publish always",
+    "dist:linux": "npm run build && electron-builder --linux --x64"
   },
   "build": {
     "appId": "com.primacy.stabilitymonitor",
@@ -41,6 +45,7 @@
       "dist/**/*",
       "src/electron-start.js",
       "src/preload.js",
+      "src/error-log.js",
       "assets/**/*",
       "package.json"
     ],
@@ -61,6 +66,15 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Primacy Stability Monitor"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "assets/icon.png",
+      "category": "Office",
+      "maintainer": "Mohamed0Hussein <Mohamed0Hussein@users.noreply.github.com>"
     }
   },
   "dependencies": {
