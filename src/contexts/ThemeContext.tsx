@@ -36,8 +36,8 @@ export default function ThemeProvider({ children }: ThemeProviderProps) {
       return saved;
     }
     
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    return prefersDark ? 'dark' : 'light';
+    // The planner is designed dark-first.
+    return 'dark';
   });
 
   useEffect(() => {

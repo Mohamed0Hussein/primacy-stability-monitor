@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, AlertCircle, Beaker, Printer } from 'lucide-react'
 
+import { TopBar } from '../design/TopBar'
 import { useTheme } from '../hooks/useTheme'
 import { Card } from '../components/common/Card'
 import { Button } from '../components/common/Button'
@@ -82,21 +83,12 @@ export default function StabilityReport() {
   }
 
   return (
-    <div className="min-h-full p-8 pb-32 w-full" style={{ backgroundColor: theme.colors.background }}>
-      <div className="w-full space-y-6">
-        <div className="print:hidden">
-          <Button variant="ghost" onClick={() => navigate(-1)} className="mb-3 flex items-center gap-2">
-            <ArrowLeft size={16} />
-            Back
-          </Button>
-          <h1 className="text-2xl font-bold" style={{ color: theme.colors.text }}>
-            Stability Report — {product.productName}
-          </h1>
-          <p className="text-sm mt-1" style={{ color: theme.colors.textSecondary }}>
-            Batch: {product.batchNumber || '—'}
-          </p>
-        </div>
-
+    <div className="min-h-screen w-full">
+      <TopBar
+        trail={[{ label: 'products', to: ROUTE_PATHS.PRODUCTS_UNDER_TESTING }, { label: product.batchNumber || product.productName, to: `/product/${product._id}/tests` }, { label: 'report' }]}
+        meta={product.productName}
+      />
+      <div className="w-full space-y-6 p-6">
         {(product.conditions || []).length === 0 ? (
           <Card className="p-8 text-center">
             <p style={{ color: theme.colors.textSecondary }}>No conditions defined for this product.</p>

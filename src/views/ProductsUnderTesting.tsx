@@ -1,9 +1,9 @@
 // src/views/ProductsUnderTesting.tsx
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import moment from 'moment';
-import { AlertTriangle, Eye, FlaskConical, Pencil, Plus } from 'lucide-react';
+import { AlertTriangle, Eye, FlaskConical, Pencil } from 'lucide-react';
 
 import { useTheme } from '../hooks/useTheme';
 import { Button } from '../components/common/Button';
@@ -13,6 +13,8 @@ import { EditProductModal, EditableProduct } from '../components/products/EditPr
 import { formatConditionsList } from '../constants/stability_conditions';
 import { getProducts } from '../utils/api/products';
 import { queryKeys } from '../constants/query_keys';
+import { TopBar, AccentButton, GhostButton } from '../design/TopBar';
+import { usePalette } from '../design/palette-context';
 import ROUTE_PATHS from '../constants/route_paths';
 import LoadingSpinner from '../components/common/LoadingSpinner';
 
@@ -65,34 +67,23 @@ export default function ProductsUnderTesting() {
     return Array.from(map.values());
   }, [sortedProducts]);
 
+  const palette = usePalette();
   const formatDate = (date: string | undefined) => (date ? moment(date).format('DD/MM/YYYY') : '—');
 
   return (
-    <div className="min-h-full p-8 pb-32" style={{ backgroundColor: theme.colors.background }}>
-      <div className="max-w-6xl mx-auto space-y-8">
-
-        {/* Header Section */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <div>
-            <h1 className="text-3xl font-bold mb-2" style={{ color: theme.colors.text }}>
-              Products Under Testing
-            </h1>
-            <p style={{ color: theme.colors.textSecondary }}>
-              All registered batches and their stability schedule
-            </p>
-          </div>
-          <Button variant="primary" onClick={() => navigate(ROUTE_PATHS.INSERT_PRODUCT)} className="flex items-center gap-2">
-            <Plus size={16} />
-            Insert New Product
-          </Button>
-        </div>
+    <div className="min-h-screen">
+      <TopBar trail={[{ label: 'products' }]} meta={`${products.length} batches`}>
+        <GhostButton onClick={palette.open}>Jump <kbd className="font-mono text-[11px] opacity-70">Ctrl K</kbd></GhostButton>
+        <AccentButton onClick={() => navigate(ROUTE_PATHS.INSERT_PRODUCT)}>New product</AccentButton>
+      </TopBar>
+      <div className="space-y-6 p-6">
 
         {/* Incomplete Products */}
         {incompleteProducts.length > 0 && (
           <div>
-            <h2 className="text-lg font-semibold mb-3 flex items-center gap-2" style={{ color: theme.colors.warning }}>
-              <AlertTriangle size={18} />
-              Incomplete Products
+            <h2 className="mb-3 flex items-center gap-2 font-mono text-xs" style={{ color: theme.colors.warning }}>
+              <AlertTriangle size={14} />
+              needs specifications
               <span
                 className="text-sm font-normal px-2 py-0.5 rounded-full"
                 style={{ backgroundColor: `${theme.colors.warning}20`, color: theme.colors.warning }}
@@ -140,7 +131,7 @@ export default function ProductsUnderTesting() {
                     {['Product name', 'Batch #', 'Conditions', 'Stability start', 'Stability end', ''].map(h => (
                       <th
                         key={h}
-                        className="text-left px-4 py-3 font-semibold whitespace-nowrap"
+                        className="text-left px-3 py-2.5 font-semibold whitespace-nowrap"
                         style={{ color: theme.colors.textSecondary }}
                       >
                         {h}
@@ -159,15 +150,15 @@ export default function ProductsUnderTesting() {
                         {i === 0 && (
                           <td
                             rowSpan={batches.length}
-                            className="px-4 py-3 font-medium whitespace-nowrap align-top"
+                            className="px-3 py-2.5 font-medium whitespace-nowrap align-top"
                             style={{ color: theme.colors.text }}
                           >
                             {batches[0].productName}
                           </td>
                         )}
-                        <td className="px-4 py-3 whitespace-nowrap" style={{ color: theme.colors.textSecondary }}>
+                        <td className="px-3 py-2.5 whitespace-nowrap" style={{ color: theme.colors.textSecondary }}>
                           <div className="flex items-center gap-2">
-                            {b.batchNumber}
+                            <Link to={`/product/${b._id}/tests`} className="font-mono hover:underline" style={{ color: theme.colors.text }}>{b.batchNumber}</Link>
                             {b.editHistory && b.editHistory.length > 0 && (
                               <span
                                 className="text-xs font-medium px-1.5 py-0.5 rounded-full"
@@ -179,16 +170,16 @@ export default function ProductsUnderTesting() {
                             )}
                           </div>
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap" style={{ color: theme.colors.textSecondary }}>
+                        <td className="px-3 py-2.5 whitespace-nowrap" style={{ color: theme.colors.textSecondary }}>
                           {formatConditionsList(b.conditions)}
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap" style={{ color: theme.colors.textSecondary }}>
+                        <td className="px-3 py-2.5 whitespace-nowrap" style={{ color: theme.colors.textSecondary }}>
                           {formatDate(b.stabilityDate)}
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap" style={{ color: theme.colors.textSecondary }}>
+                        <td className="px-3 py-2.5 whitespace-nowrap" style={{ color: theme.colors.textSecondary }}>
                           {formatDate(b.expiryDate)}
                         </td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <td className="px-3 py-2.5 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1">
                             <Button
                               variant="ghost"
@@ -204,7 +195,7 @@ export default function ProductsUnderTesting() {
                               className="flex items-center gap-2 cursor-pointer"
                             >
                               <Eye size={16} />
-                              View batch
+                              Report
                             </Button>
                           </div>
                         </td>

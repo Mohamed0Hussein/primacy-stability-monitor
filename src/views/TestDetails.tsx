@@ -22,6 +22,8 @@ import { SubmittedResultsView } from '../components/specifications/SubmittedResu
 import { Specification, SubmittedResult } from '../constants/specifications'
 import { getProducts, addTestResult } from '../utils/api/products'
 import { queryKeys } from '../constants/query_keys'
+import { TopBar, AccentButton, GhostButton } from '../design/TopBar'
+import { PullMatrix } from '../design/PullMatrix'
 import ROUTE_PATHS from '../constants/route_paths'
 import { formatCondition } from '../constants/stability_conditions'
 import { testsByCondition } from '../utils/schedule'
@@ -195,83 +197,31 @@ export default function TestDetails() {
       className="flex-1 pb-32"
       style={{ backgroundColor: theme.colors.background }}
     >
-      {/* Hero Header */}
-      <div
-        className="relative overflow-hidden"
-        style={{
-          background: `linear-gradient(135deg, ${theme.colors.primary}15 0%, ${theme.colors.background} 100%)`
-        }}
+      <TopBar
+        trail={[{ label: 'products', to: ROUTE_PATHS.PRODUCTS_UNDER_TESTING }, { label: product.batchNumber }]}
+        meta={[product.productName, product.dosageForm, product.strength, product.packType].filter(Boolean).join(' · ')}
       >
-        <div className="max-w-6xl mx-auto px-6 py-8">
-          {/* Back Button */}
-          <Button
-            variant="ghost"
-            size="lg"
-            className="mb-6 font-bold"
-            onClick={() => navigate(ROUTE_PATHS.DASHBOARD)}
-          >
-            <ArrowLeft size={20} />
-            Back to Dashboard
-          </Button>
-
-          {/* Product Info */}
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-            <div>
-              <div className="flex items-center gap-3 mb-2">
-                <div
-                  className="p-2 rounded-lg"
-                  style={{ backgroundColor: `${theme.colors.primary}20` }}
-                >
-                  <Beaker size={24} style={{ color: theme.colors.primary }} />
-                </div>
-                <span
-                  className="text-sm font-medium px-3 py-1 rounded-full"
-                  style={{
-                    backgroundColor: theme.colors.surfaceVariant,
-                    color: theme.colors.textSecondary
-                  }}
-                >
-                  Batch: {product.batchNumber}
-                </span>
-              </div>
-              <h1
-                className="text-3xl md:text-4xl font-bold"
-                style={{ color: theme.colors.text }}
-              >
-                {product.productName}
-              </h1>
-              <div className="flex flex-wrap gap-4 mt-3" style={{ color: theme.colors.textSecondary }}>
-                <span>{product.dosageForm}</span>
-                <span>•</span>
-                <span>{product.strength}</span>
-                <span>•</span>
-                <span>{product.packType}</span>
+        <GhostButton onClick={() => navigate(`/product/${product._id}/report`)}>Report</GhostButton>
+        <AccentButton onClick={() => navigate(ROUTE_PATHS.WITHDRAWAL_LIST)}>Pull board</AccentButton>
+      </TopBar>
+      <div className="max-w-6xl mx-auto px-6 pt-6 space-y-4">
+        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-sm border md:grid-cols-5" style={{ borderColor: theme.colors.border, backgroundColor: theme.colors.border }}>
+          {[
+            ['manufactured', product.manufacturingDate],
+            ['stability start', product.stabilityDate],
+            ['expiry', product.expiryDate],
+            ['upcoming', String(groupedTests.upcoming.length)],
+            ['completed', String(groupedTests.past.filter((t: EnrichedTest) => t.computedStatus === 'completed').length)],
+          ].map(([k, v]) => (
+            <div key={k} className="px-4 py-3" style={{ backgroundColor: theme.colors.surface }}>
+              <div className="font-mono text-xs lowercase" style={{ color: theme.colors.textSecondary }}>{k}</div>
+              <div className="mt-1 font-mono text-sm" style={{ color: theme.colors.text }}>
+                {v && /^\d{4}-/.test(v) ? moment(v).format('DD MMM YYYY') : v || '—'}
               </div>
             </div>
-
-            {/* Quick Stats */}
-            <div className="flex gap-4">
-              <div
-                className="text-center px-6 py-3 rounded-xl"
-                style={{ backgroundColor: theme.colors.surface, border: `1px solid ${theme.colors.border}` }}
-              >
-                <p className="text-2xl font-bold" style={{ color: theme.colors.primary }}>
-                  {groupedTests.upcoming.length}
-                </p>
-                <p className="text-xs" style={{ color: theme.colors.textSecondary }}>Upcoming</p>
-              </div>
-              <div
-                className="text-center px-6 py-3 rounded-xl"
-                style={{ backgroundColor: theme.colors.surface, border: `1px solid ${theme.colors.border}` }}
-              >
-                <p className="text-2xl font-bold" style={{ color: theme.colors.success }}>
-                  {groupedTests.past.filter((t: EnrichedTest) => t.computedStatus === 'completed').length}
-                </p>
-                <p className="text-xs" style={{ color: theme.colors.textSecondary }}>Completed</p>
-              </div>
-            </div>
-          </div>
+          ))}
         </div>
+        <PullMatrix product={product as unknown as FullProduct} />
       </div>
 
       {/* Tests Content */}
