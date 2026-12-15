@@ -445,6 +445,7 @@ function TestCard({
 
   return (
     <Card
+      padding="none"
       id={`test-${test.key}`}
       className="overflow-hidden transition-all duration-300"
       style={{

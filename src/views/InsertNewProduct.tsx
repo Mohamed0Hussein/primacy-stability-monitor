@@ -217,7 +217,7 @@ const InsertNewProduct = () => {
   return (
     <>
       <div
-        className="flex-1 p-6 flex justify-center pb-28"
+        className="flex-1 p-6 flex justify-center pb-10"
         style={{ backgroundColor: theme.colors.background }}
       >
         <div className="w-full max-w-5xl">
@@ -555,7 +555,7 @@ const InsertNewProduct = () => {
 
       {/* Sticky bar */}
       <div
-        className="fixed bottom-0 left-0 right-0 px-6 py-4 flex justify-between backdrop-blur"
+        className="sticky bottom-0 z-10 px-6 py-4 flex justify-between backdrop-blur"
         style={{
           backgroundColor: theme.colors.surface,
           borderTop: `1px solid ${theme.colors.border}`,
