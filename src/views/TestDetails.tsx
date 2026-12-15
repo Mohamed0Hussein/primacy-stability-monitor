@@ -26,6 +26,7 @@ import ROUTE_PATHS from '../constants/route_paths'
 import { formatCondition } from '../constants/stability_conditions'
 import { testsByCondition } from '../utils/schedule'
 import { Product as FullProduct } from '../types/product'
+import { BatchHeader } from '../design/BatchHeader'
 
 interface TestResult {
   specName: string
@@ -195,87 +196,15 @@ export default function TestDetails() {
       className="flex-1 pb-32"
       style={{ backgroundColor: theme.colors.background }}
     >
-      {/* Hero Header */}
-      <div
-        className="relative overflow-hidden"
-        style={{
-          background: `linear-gradient(135deg, ${theme.colors.primary}15 0%, ${theme.colors.background} 100%)`
-        }}
-      >
-        <div className="max-w-6xl mx-auto px-6 py-8">
-          {/* Back Button */}
-          <Button
-            variant="ghost"
-            size="lg"
-            className="mb-6 font-bold"
-            onClick={() => navigate(ROUTE_PATHS.DASHBOARD)}
-          >
-            <ArrowLeft size={20} />
-            Back to Dashboard
-          </Button>
-
-          {/* Product Info */}
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-            <div>
-              <div className="flex items-center gap-3 mb-2">
-                <div
-                  className="p-2 rounded-lg"
-                  style={{ backgroundColor: `${theme.colors.primary}20` }}
-                >
-                  <Beaker size={24} style={{ color: theme.colors.primary }} />
-                </div>
-                <span
-                  className="text-sm font-medium px-3 py-1 rounded-full"
-                  style={{
-                    backgroundColor: theme.colors.surfaceVariant,
-                    color: theme.colors.textSecondary
-                  }}
-                >
-                  Batch: {product.batchNumber}
-                </span>
-              </div>
-              <h1
-                className="text-3xl md:text-4xl font-bold"
-                style={{ color: theme.colors.text }}
-              >
-                {product.productName}
-              </h1>
-              <div className="flex flex-wrap gap-4 mt-3" style={{ color: theme.colors.textSecondary }}>
-                <span>{product.dosageForm}</span>
-                <span>•</span>
-                <span>{product.strength}</span>
-                <span>•</span>
-                <span>{product.packType}</span>
-              </div>
-            </div>
-
-            {/* Quick Stats */}
-            <div className="flex gap-4">
-              <div
-                className="text-center px-6 py-3 rounded-xl"
-                style={{ backgroundColor: theme.colors.surface, border: `1px solid ${theme.colors.border}` }}
-              >
-                <p className="text-2xl font-bold" style={{ color: theme.colors.primary }}>
-                  {groupedTests.upcoming.length}
-                </p>
-                <p className="text-xs" style={{ color: theme.colors.textSecondary }}>Upcoming</p>
-              </div>
-              <div
-                className="text-center px-6 py-3 rounded-xl"
-                style={{ backgroundColor: theme.colors.surface, border: `1px solid ${theme.colors.border}` }}
-              >
-                <p className="text-2xl font-bold" style={{ color: theme.colors.success }}>
-                  {groupedTests.past.filter((t: EnrichedTest) => t.computedStatus === 'completed').length}
-                </p>
-                <p className="text-xs" style={{ color: theme.colors.textSecondary }}>Completed</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <BatchHeader
+        product={product as unknown as FullProduct}
+        upcoming={groupedTests.upcoming.length}
+        completed={groupedTests.past.filter((t: EnrichedTest) => t.computedStatus === 'completed').length}
+        overdue={groupedTests.past.filter((t: EnrichedTest) => t.computedStatus === 'overdue').length}
+      />
 
       {/* Tests Content */}
-      <div className="max-w-6xl mx-auto px-6 py-8 space-y-8">
+      <div className="px-8 py-6 space-y-8">
 
         {targetTestId ? (
           /* Deep-link from Withdrawal Schedule: just the due test's input, nothing else */

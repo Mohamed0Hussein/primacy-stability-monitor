@@ -13,6 +13,7 @@ import { getProducts } from '../utils/api/products'
 import { queryKeys } from '../constants/query_keys'
 import ROUTE_PATHS from '../constants/route_paths'
 import { printSection } from '../utils/print'
+import { PageHeader } from '../design/PageHeader'
 
 interface TestEntry {
   _id?: string
@@ -82,19 +83,10 @@ export default function StabilityReport() {
   }
 
   return (
-    <div className="min-h-full p-8 pb-32 w-full" style={{ backgroundColor: theme.colors.background }}>
+    <div className="min-h-full px-8 py-7 pb-32 w-full">
       <div className="w-full space-y-6">
         <div className="print:hidden">
-          <Button variant="ghost" onClick={() => navigate(-1)} className="mb-3 flex items-center gap-2">
-            <ArrowLeft size={16} />
-            Back
-          </Button>
-          <h1 className="text-2xl font-bold" style={{ color: theme.colors.text }}>
-            Stability Report — {product.productName}
-          </h1>
-          <p className="text-sm mt-1" style={{ color: theme.colors.textSecondary }}>
-            Batch: {product.batchNumber || '—'}
-          </p>
+          <PageHeader trail={`QC / Products / ${product.batchNumber || '—'} / Report`} title={`Stability report — ${product.productName}`} />
         </div>
 
         {(product.conditions || []).length === 0 ? (

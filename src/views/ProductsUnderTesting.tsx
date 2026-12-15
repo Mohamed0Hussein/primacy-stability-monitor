@@ -15,6 +15,7 @@ import { getProducts } from '../utils/api/products';
 import { queryKeys } from '../constants/query_keys';
 import ROUTE_PATHS from '../constants/route_paths';
 import LoadingSpinner from '../components/common/LoadingSpinner';
+import { PageHeader } from '../design/PageHeader';
 
 interface Product extends EditableProduct {
   editHistory?: { editedAt: string }[];
@@ -68,24 +69,19 @@ export default function ProductsUnderTesting() {
   const formatDate = (date: string | undefined) => (date ? moment(date).format('DD/MM/YYYY') : '—');
 
   return (
-    <div className="min-h-full p-8 pb-32" style={{ backgroundColor: theme.colors.background }}>
-      <div className="max-w-6xl mx-auto space-y-8">
+    <div className="min-h-full px-8 py-7 pb-32">
+      <div className="space-y-8">
 
-        {/* Header Section */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <div>
-            <h1 className="text-3xl font-bold mb-2" style={{ color: theme.colors.text }}>
-              Products Under Testing
-            </h1>
-            <p style={{ color: theme.colors.textSecondary }}>
-              All registered batches and their stability schedule
-            </p>
-          </div>
-          <Button variant="primary" onClick={() => navigate(ROUTE_PATHS.INSERT_PRODUCT)} className="flex items-center gap-2">
-            <Plus size={16} />
-            Insert New Product
-          </Button>
-        </div>
+        <PageHeader
+          trail="QC / Stability / Products"
+          title="Products under testing"
+          actions={
+            <Button variant="primary" onClick={() => navigate(ROUTE_PATHS.INSERT_PRODUCT)}>
+              <Plus size={16} />
+              Insert new product
+            </Button>
+          }
+        />
 
         {/* Incomplete Products */}
         {incompleteProducts.length > 0 && (

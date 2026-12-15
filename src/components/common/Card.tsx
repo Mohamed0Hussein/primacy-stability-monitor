@@ -27,14 +27,12 @@ export const Card: React.FC<CardProps> = ({
     <div
       className={`
         ${paddingClasses[padding]}
-        rounded-2xl border transition-all duration-200
-        hover:shadow-lg
+        border transition-colors duration-200
         ${className}
       `}
       style={{
         backgroundColor: theme.colors.surface,
-        borderColor: theme.colors.border,
-        boxShadow: `0 4px 20px ${theme.colors.overlay}10`,
+        borderColor: theme.colors.rule,
       }}
       {...props}
     >
