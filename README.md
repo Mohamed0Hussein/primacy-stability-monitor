@@ -99,6 +99,6 @@ Every installed copy checks for updates on launch and prompts the user before do
 1. Bump `version` in `package.json` and commit.
 2. `git tag vX.Y.Z && git push origin vX.Y.Z`
 
-GitHub Actions builds the Windows installer and the Linux AppImage/deb in parallel and attaches them (plus the `latest*.yml` update metadata) to one GitHub Release. The tag must match the `package.json` version. Installed apps pick the update up within a few hours.
+GitHub Actions creates a draft release, builds the Windows installer and the Linux AppImage/deb in parallel into it (plus the `latest*.yml` update metadata), then publishes it once every file is uploaded. The tag must match the `package.json` version. Installed apps pick the update up within a few hours. `npm run release:win` from a PC still works but now uploads to a draft, which you publish on GitHub.
 
 Errors are logged to `error.log` in the app's logs folder (Windows: `%APPDATA%\Primacy Stability Monitor\logs`).
