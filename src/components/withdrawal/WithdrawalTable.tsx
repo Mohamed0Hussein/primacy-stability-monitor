@@ -132,7 +132,7 @@ export function WithdrawalTable({ targetMonth }: WithdrawalTableProps) {
   }
 
   return (
-    <Card className="p-0 overflow-hidden">
+    <Card padding="none" className="overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full text-sm" style={{ minWidth: 780 }}>
           <thead>

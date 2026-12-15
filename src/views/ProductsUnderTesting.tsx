@@ -132,7 +132,7 @@ export default function ProductsUnderTesting() {
             <Button variant="ghost" onClick={() => navigate(ROUTE_PATHS.INSERT_PRODUCT)}>Insert a product</Button>
           </Card>
         ) : (
-          <Card className="p-0 overflow-hidden">
+          <Card padding="none" className="overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-sm" style={{ minWidth: 780 }}>
                 <thead>

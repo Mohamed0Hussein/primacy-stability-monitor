@@ -5,7 +5,7 @@ import { useTheme } from '../../hooks/useTheme';
 interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
   className?: string;
-  padding?: 'sm' | 'md' | 'lg';
+  padding?: 'none' | 'sm' | 'md' | 'lg';
 }
 
 export const Card: React.FC<CardProps> = ({
@@ -17,6 +17,7 @@ export const Card: React.FC<CardProps> = ({
   const { theme } = useTheme();
 
   const paddingClasses = {
+    none: '',
     sm: 'p-4',
     md: 'p-6',
     lg: 'p-8',

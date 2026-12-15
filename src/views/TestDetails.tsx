@@ -23,6 +23,9 @@ import { Specification, SubmittedResult } from '../constants/specifications'
 import { getProducts, addTestResult } from '../utils/api/products'
 import { queryKeys } from '../constants/query_keys'
 import ROUTE_PATHS from '../constants/route_paths'
+import { formatCondition } from '../constants/stability_conditions'
+import { testsByCondition } from '../utils/schedule'
+import { Product as FullProduct } from '../types/product'
 
 interface TestResult {
   specName: string
@@ -103,6 +106,7 @@ export default function TestDetails() {
 
   type EnrichedTest = Test & {
     key: string
+    period: string
     momentDate: moment.Moment
     computedStatus: 'pending' | 'completed' | 'overdue'
   }
@@ -111,6 +115,10 @@ export default function TestDetails() {
     if (!product?.tests) return { upcoming: [], past: [] }
 
     const now = moment().startOf('day')
+    const periodById = new Map<string, string>()
+    for (const entries of testsByCondition(product as unknown as FullProduct).values()) {
+      for (const { test, period } of entries) if (test._id) periodById.set(test._id, period)
+    }
     const tests: EnrichedTest[] = product.tests.map((t: Test, index: number) => {
       // Filter results that belong to this specific test ID
       const resultsForTest = product.testsResults?.filter((r: any) => r.testId === t._id) || []
@@ -123,6 +131,7 @@ export default function TestDetails() {
       return {
         ...testWithResults,
         key: `${t.condition}-${t.date}-${index}`,
+        period: (t._id && periodById.get(t._id)) || '',
         momentDate: moment(t.date),
         computedStatus: getTestStatus(testWithResults as Test)
       }
@@ -458,7 +467,7 @@ function TestCard({
           <div>
             <div className="flex items-center gap-2">
               <h3 className="font-semibold" style={{ color: theme.colors.text }}>
-                {test.condition.replace('-', ' - ')}
+                {test.period ? `${test.period} · ` : ''}{formatCondition(test.condition)}
               </h3>
               <span
                 className="text-xs px-2 py-0.5 rounded-full font-medium"

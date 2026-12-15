@@ -1,7 +1,7 @@
 import moment from 'moment'
 import { Product, ScheduledTest } from '../types/product'
 import { Specification, SubmittedResult } from '../constants/specifications'
-import { getPeriodsForCondition } from '../constants/stability_conditions'
+import { formatCondition, getPeriodsForCondition } from '../constants/stability_conditions'
 
 export type PullStatus = 'completed' | 'overdue' | 'due-soon' | 'upcoming'
 
@@ -215,7 +215,7 @@ export function activityFeed(products: Product[]): ActivityEvent[] {
       events.push({
         ...base, kind: 'result', at: moment(r.createdAt),
         title: `Result entered${pull ? ` · ${pull.period}` : ''}`,
-        detail: `${p.batchNumber}${pull ? ` · ${pull.condition}` : ''}`,
+        detail: `${p.batchNumber}${pull ? ` · ${formatCondition(pull.condition)}` : ''}`,
       })
     }
     for (const e of editChanges(p)) {
@@ -227,5 +227,6 @@ export function activityFeed(products: Product[]): ActivityEvent[] {
       })
     }
   }
-  return events.sort((a, b) => b.at.diff(a.at))
+  const now = moment()
+  return events.filter(e => !e.at.isAfter(now)).sort((a, b) => b.at.diff(a.at))
 }
