@@ -9,10 +9,19 @@
   
   body {
     @apply antialiased;
+    font-family: var(--font-sans);
   }
 }
 
 @layer utilities {
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .rounded-pill {
+    border-radius: var(--app-radius-pill, 9999px);
+  }
+
   .animation-delay-1000 {
     animation-delay: 1s;
   }

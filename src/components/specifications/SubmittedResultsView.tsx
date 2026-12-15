@@ -32,9 +32,9 @@ export function SubmittedResultsView({ result, specifications, title = 'Submitte
               key={spec.id}
               className="p-3 rounded-lg border flex flex-col justify-center transition-all duration-300"
               style={{
-                borderColor: isOutOfLimits ? '#EAB308' : theme.colors.border,
-                backgroundColor: isOutOfLimits ? 'rgba(234, 179, 8, 0.05)' : theme.colors.background,
-                boxShadow: isOutOfLimits ? '0 0 10px rgba(234, 179, 8, 0.1)' : '0 2px 4px rgba(0,0,0,0.05)'
+                borderColor: isOutOfLimits ? theme.colors.warning : theme.colors.border,
+                backgroundColor: isOutOfLimits ? `${theme.colors.warning}0D` : theme.colors.background,
+                boxShadow: isOutOfLimits ? 'none' : '0 2px 4px rgba(0,0,0,0.05)'
               }}
             >
               <div className="flex justify-between items-start mb-1">
@@ -42,13 +42,13 @@ export function SubmittedResultsView({ result, specifications, title = 'Submitte
                   {spec.testName}
                 </p>
                 {isOutOfLimits && (
-                  <span className="text-[8px] font-bold uppercase bg-yellow-500/20 text-yellow-600 px-1.5 py-0.5 rounded-full">
+                  <span className="text-[8px] font-bold uppercase px-1.5 py-0.5 rounded-pill" style={{ color: theme.colors.warning, backgroundColor: `${theme.colors.warning}22` }}>
                     Out of Limits
                   </span>
                 )}
               </div>
               <div className="flex items-baseline gap-2">
-                <p className="text-lg font-bold" style={{ color: isOutOfLimits ? '#CA8A04' : theme.colors.primary }}>
+                <p className="text-lg font-bold" style={{ color: isOutOfLimits ? theme.colors.warning : theme.colors.primary }}>
                   {value || 'N/A'} {spec.isNumerical ? (spec.unit || '') : ''}
                 </p>
               </div>

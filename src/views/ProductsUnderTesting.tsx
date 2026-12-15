@@ -127,7 +127,7 @@ export default function ProductsUnderTesting() {
           <LoadingSpinner fullScreen={false} size="md" loadingLabel="Loading products..." />
         ) : sortedProducts.length === 0 ? (
           <Card className="p-8 text-center flex flex-col items-center justify-center gap-3">
-            <FlaskConical size={48} className="text-gray-300 dark:text-gray-600" />
+            <FlaskConical size={48} style={{ color: theme.colors.border }} />
             <p style={{ color: theme.colors.textSecondary }}>No products found.</p>
             <Button variant="ghost" onClick={() => navigate(ROUTE_PATHS.INSERT_PRODUCT)}>Insert a product</Button>
           </Card>

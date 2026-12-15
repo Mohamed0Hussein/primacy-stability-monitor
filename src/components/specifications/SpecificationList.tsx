@@ -52,7 +52,7 @@ export function SpecificationList({ specifications, onRemove, emptyLabel = 'No s
           </div>
           {onRemove && (
             <Button variant="ghost" onClick={() => onRemove(spec.id)}>
-              <Trash2 size={16} className="text-red-500 cursor-pointer" />
+              <Trash2 size={16} className="cursor-pointer" style={{ color: 'var(--app-error)' }} />
             </Button>
           )}
         </div>

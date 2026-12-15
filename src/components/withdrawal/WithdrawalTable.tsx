@@ -123,7 +123,7 @@ export function WithdrawalTable({ targetMonth }: WithdrawalTableProps) {
   if (items.length === 0) {
     return (
       <Card className="p-8 text-center flex flex-col items-center justify-center gap-3">
-        <CalendarCheck size={48} className="text-gray-300 dark:text-gray-600" />
+        <CalendarCheck size={48} style={{ color: theme.colors.border }} />
         <p style={{ color: theme.colors.textSecondary }}>
           No withdrawals scheduled for {month.format('MMMM YYYY')}.
         </p>

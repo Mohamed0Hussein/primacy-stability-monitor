@@ -32,9 +32,9 @@ export const Button: React.FC<ButtonProps> = ({
   };
 
   const variantClasses = {
-    primary: `bg-indigo-600 hover:bg-indigo-700 text-white border border-indigo-600`,
-    secondary: `bg-transparent text-indigo-600 hover:bg-indigo-50 border border-indigo-600`,
-    ghost: `bg-transparent text-gray-600 hover:bg-gray-100 border border-transparent`,
+    primary: 'border hover:brightness-95',
+    secondary: 'border hover:bg-[color-mix(in_srgb,var(--app-primary)_8%,transparent)]',
+    ghost: 'border border-transparent hover:bg-[var(--app-surface-variant)]',
   };
 
   const Component = component || 'button';
@@ -56,7 +56,7 @@ export const Button: React.FC<ButtonProps> = ({
                        variant === 'secondary' ? 'transparent' : 'transparent',
         borderColor: variant === 'primary' ? theme.colors.primary : 
                     variant === 'secondary' ? theme.colors.primary : 'transparent',
-        color: variant === 'primary' ? 'white' : 
+        color: variant === 'primary' ? theme.colors.onPrimary : 
                variant === 'secondary' ? theme.colors.primary : theme.colors.textSecondary,
       }}
       {...props}

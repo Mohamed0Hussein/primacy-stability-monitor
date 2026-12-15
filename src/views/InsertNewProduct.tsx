@@ -326,7 +326,7 @@ const InsertNewProduct = () => {
                         <h4 className="font-medium" style={{ color: theme.colors.text }}>Batch {i + 1}</h4>
                         {data.batches.length > 1 && (
                           <Button variant="ghost" onClick={() => removeBatch(batch.id)}>
-                            <Trash2 size={16} className="text-red-500 cursor-pointer" />
+                            <Trash2 size={16} className="cursor-pointer" style={{ color: 'var(--app-error)' }} />
                           </Button>
                         )}
                       </div>

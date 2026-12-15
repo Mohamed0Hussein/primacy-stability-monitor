@@ -127,9 +127,9 @@ export function TestResultForm({ specifications, onSubmit, isSubmitting, initial
                 borderColor: validation[spec.testName]?.error
                   ? theme.colors.error
                   : validation[spec.testName]?.warning
-                    ? '#EAB308'
+                    ? theme.colors.warning
                     : theme.colors.border,
-                backgroundColor: validation[spec.testName]?.warning ? 'rgba(234, 179, 8, 0.05)' : theme.colors.background
+                backgroundColor: validation[spec.testName]?.warning ? `${theme.colors.warning}0D` : theme.colors.background
               }}
             >
               <div className="flex flex-col md:flex-row md:items-center gap-3">
@@ -142,7 +142,7 @@ export function TestResultForm({ specifications, onSubmit, isSubmitting, initial
                       {spec.testName}
                     </label>
                     {validation[spec.testName]?.warning && (
-                      <span className="text-[10px] font-bold uppercase text-yellow-600 bg-yellow-500/20 px-2 py-0.5 rounded-full">
+                      <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-pill" style={{ color: theme.colors.warning, backgroundColor: `${theme.colors.warning}22` }}>
                         {validation[spec.testName]?.warning}
                       </span>
                     )}
@@ -167,9 +167,9 @@ export function TestResultForm({ specifications, onSubmit, isSubmitting, initial
                       onChange={(e) => handleChange(spec, e.target.value)}
                       className={
                         validation[spec.testName]?.error
-                          ? 'border-red-500 focus:border-red-500'
+                          ? 'border-[var(--app-error)]!'
                           : validation[spec.testName]?.warning
-                            ? 'border-yellow-500 focus:border-yellow-500 shadow-[0_0_0_1px_rgba(234,179,8,0.2)]'
+                            ? 'border-[var(--app-warning)]!'
                             : ''
                       }
                     />

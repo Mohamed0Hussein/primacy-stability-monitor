@@ -46,9 +46,9 @@ export const Input: React.FC<InputProps> = ({
           type={isPassword && showPassword ? 'text' : type}
           className={`
             w-full px-3 py-2.5 rounded-lg border text-sm
-            placeholder-gray-400 focus:outline-none focus:ring-2
-            transition-all duration-200
-            ${error ? 'border-red-500 focus:ring-red-500/20' : 'border-gray-300 focus:ring-indigo-500/20'}
+            placeholder:text-[var(--app-text-secondary)] placeholder:opacity-70
+            focus:outline-none focus:ring-2 transition-all duration-200
+            ${error ? 'focus:ring-[color-mix(in_srgb,var(--app-error)_25%,transparent)]' : 'focus:ring-[color-mix(in_srgb,var(--app-primary)_25%,transparent)]'}
             ${className}
           `}
           style={{
@@ -65,7 +65,7 @@ export const Input: React.FC<InputProps> = ({
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="text-gray-400 hover:text-gray-600 transition-colors"
+                className="transition-colors hover:opacity-80"
                 style={{ color: theme.colors.textSecondary }}
               >
                 {showPassword ? (
