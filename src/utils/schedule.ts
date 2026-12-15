@@ -1,6 +1,6 @@
 import moment from 'moment'
 import { Product, ScheduledTest } from '../types/product'
-import { Specification, SubmittedResult } from '../constants/specifications'
+import { Specification, SubmittedResult, effectiveLimits, isOutsideLimits } from '../constants/specifications'
 import { formatCondition, getPeriodsForCondition } from '../constants/stability_conditions'
 
 export type PullStatus = 'completed' | 'overdue' | 'due-soon' | 'upcoming'
@@ -48,25 +48,21 @@ export function isOutOfLimits(spec: Specification, raw: unknown): boolean {
   if (!spec.isNumerical) return false
   const v = parseFloat(String(raw ?? ''))
   if (isNaN(v)) return false
-  return (!!spec.min && v < parseFloat(spec.min)) || (!!spec.max && v > parseFloat(spec.max))
+  return isOutsideLimits(spec, v)
 }
 
 // Within the limits, but close to one edge of them.
 export function isNearLimit(spec: Specification, raw: unknown): boolean {
   if (!spec.isNumerical || isOutOfLimits(spec, raw)) return false
   const v = parseFloat(String(raw ?? ''))
-  const min = parseFloat(spec.min ?? '')
-  const max = parseFloat(spec.max ?? '')
   if (isNaN(v)) return false
-  // "0" on a % spec means no limit on that side (see formatRange).
-  const hasMin = !isNaN(min) && !(spec.unit === '%' && spec.min === '0')
-  const hasMax = !isNaN(max) && !(spec.unit === '%' && spec.max === '0')
-  if (hasMin && hasMax && max > min) {
+  const { min, max } = effectiveLimits(spec)
+  if (min !== undefined && max !== undefined && max > min) {
     const margin = (max - min) * NEAR_LIMIT_FRACTION
     return v - min <= margin || max - v <= margin
   }
-  if (hasMax) return v >= max * (1 - NEAR_LIMIT_FRACTION)
-  if (hasMin) return v <= min * (1 + NEAR_LIMIT_FRACTION)
+  if (max !== undefined) return v >= max * (1 - NEAR_LIMIT_FRACTION)
+  if (min !== undefined) return v <= min * (1 + NEAR_LIMIT_FRACTION)
   return false
 }
 

@@ -38,3 +38,17 @@ export function formatRange(min: string | undefined, max: string | undefined, un
   }
   return `${min} - ${max} ${unit || ''}`.trim()
 }
+
+// Limits that actually bound a value. On a % spec a "0" limit means "no limit
+// on that side" (see formatRange), so it must not be enforced.
+export function effectiveLimits(spec: Pick<Specification, 'min' | 'max' | 'unit'>): { min?: number; max?: number } {
+  const noLimit = (v: string | undefined) => v === undefined || v === '' || (spec.unit === '%' && v === '0')
+  const min = noLimit(spec.min) ? undefined : parseFloat(spec.min!)
+  const max = noLimit(spec.max) ? undefined : parseFloat(spec.max!)
+  return { min: Number.isNaN(min) ? undefined : min, max: Number.isNaN(max) ? undefined : max }
+}
+
+export function isOutsideLimits(spec: Pick<Specification, 'min' | 'max' | 'unit'>, value: number): boolean {
+  const { min, max } = effectiveLimits(spec)
+  return (min !== undefined && value < min) || (max !== undefined && value > max)
+}

@@ -6,7 +6,7 @@ import { useToast } from '../../hooks/useToast'
 import { Input } from '../common/Input'
 import { Button } from '../common/Button'
 import Pick from '../common/PickInput'
-import { Specification, NON_NUMERICAL_CHOICES, formatRange } from '../../constants/specifications'
+import { Specification, NON_NUMERICAL_CHOICES, formatRange, isOutsideLimits } from '../../constants/specifications'
 
 interface TestResultFormProps {
   specifications: Specification[]
@@ -54,7 +54,7 @@ export function TestResultForm({ specifications, onSubmit, isSubmitting, initial
       const numVal = parseFloat(value)
       if (isNaN(numVal)) return { error: 'Must be a number', warning: null }
 
-      if ((spec.min && numVal < parseFloat(spec.min)) || (spec.max && numVal > parseFloat(spec.max))) {
+      if (isOutsideLimits(spec, numVal)) {
         return { error: null, warning: 'Out of limits' }
       }
     }
