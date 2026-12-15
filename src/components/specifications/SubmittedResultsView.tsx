@@ -1,7 +1,7 @@
 import moment from 'moment'
 import { CheckCircle2, Clock } from 'lucide-react'
 import { useTheme } from '../../hooks/useTheme'
-import { Specification, SubmittedResult, formatRange } from '../../constants/specifications'
+import { Specification, SubmittedResult, formatRange, isOutsideLimits } from '../../constants/specifications'
 
 interface SubmittedResultsViewProps {
   result: SubmittedResult
@@ -22,10 +22,7 @@ export function SubmittedResultsView({ result, specifications, title = 'Submitte
         {specifications.map(spec => {
           const value = result[spec.testName] as string | undefined;
           const numVal = parseFloat(value ?? '');
-          const isOutOfLimits = spec.isNumerical && !isNaN(numVal) && (
-            (spec.min && numVal < parseFloat(spec.min)) ||
-            (spec.max && numVal > parseFloat(spec.max))
-          );
+          const isOutOfLimits = spec.isNumerical && !isNaN(numVal) && isOutsideLimits(spec, numVal);
 
           return (
             <div
