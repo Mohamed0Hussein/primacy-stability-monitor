@@ -1,7 +1,8 @@
 import axios from "axios";
 import { auth } from "../services/firebaseConfig";
+import { serverStatus, isServerDownError } from "../services/serverStatus";
 
-const BASE_URL = "https://primacy-backend.vercel.app/api";
+export const BASE_URL = "https://primacy-backend.vercel.app/api";
 
 const axiosInstance = axios.create({
   baseURL: BASE_URL,
@@ -49,9 +50,19 @@ function refreshAccessToken() {
 }
 
 axiosInstance.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    serverStatus.markOnline();
+    return response;
+  },
   async (error) => {
     const originalRequest = error.config;
+
+    // A cancelled request says nothing about the server.
+    if (!axios.isCancel(error) && isServerDownError(error)) {
+      serverStatus.markOffline();
+    } else if (error.response) {
+      serverStatus.markOnline();
+    }
 
     if (error.response?.status === 401 && originalRequest && !originalRequest._retried) {
       originalRequest._retried = true;
