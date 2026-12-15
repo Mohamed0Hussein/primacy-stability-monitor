@@ -11,6 +11,12 @@
     @apply antialiased;
     font-family: var(--font-sans);
   }
+
+  /* Notebook headings are set in the display serif. */
+  h1, h2 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
 }
 
 @layer utilities {

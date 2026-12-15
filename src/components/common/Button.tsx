@@ -44,7 +44,7 @@ export const Button: React.FC<ButtonProps> = ({
         ${sizeClasses[size]}
         ${variantClasses[variant]}
         ${fullWidth ? 'w-full' : ''}
-        rounded-lg font-medium transition-all duration-200
+        rounded-pill font-medium transition-all duration-200
         flex items-center justify-center gap-2
         disabled:opacity-50 disabled:cursor-not-allowed
         active:scale-[0.98]

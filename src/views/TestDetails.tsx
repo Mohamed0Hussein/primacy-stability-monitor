@@ -1,549 +1,248 @@
-import { useState, useMemo } from 'react'
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+// Concept B · Batch record — one page per batch: facts, pull timeline,
+// results grid with inline entry, specifications and edit history.
+import { useMemo, useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import moment from 'moment'
-import {
-  ArrowLeft,
-  Calendar,
-  CheckCircle2,
-  Clock,
-  AlertCircle,
-  ChevronDown,
-  ChevronUp,
-  Beaker,
-} from 'lucide-react'
+import { AlertCircle } from 'lucide-react'
 
 import { useTheme } from '../hooks/useTheme'
 import { useToast } from '../hooks/useToast'
-import { Card } from '../components/common/Card'
 import { Button } from '../components/common/Button'
-import { TestResultForm } from '../components/specifications/TestResultForm'
-import { SubmittedResultsView } from '../components/specifications/SubmittedResultsView'
-import { Specification, SubmittedResult } from '../constants/specifications'
-import { getProducts, addTestResult } from '../utils/api/products'
+import LoadingSpinner from '../components/common/LoadingSpinner'
+import { EditProductModal, EditableProduct } from '../components/products/EditProductModal'
+import { addTestResult } from '../utils/api/products'
 import { queryKeys } from '../constants/query_keys'
 import ROUTE_PATHS from '../constants/route_paths'
 import { formatCondition } from '../constants/stability_conditions'
-import { testsByCondition } from '../utils/schedule'
-import { Product as FullProduct } from '../types/product'
+import { Pull, editChanges, pullsForProduct, specRangeLabel, trendingSpecs } from '../utils/schedule'
+import { useProducts } from '../design/useProducts'
+import { Breadcrumb } from '../design/Breadcrumb'
+import { MonoChip, Pill } from '../design/Chip'
+import { PullTimeline } from '../design/PullTimeline'
+import { ResultsGrid } from '../design/ResultsGrid'
 
-interface TestResult {
-  specName: string
-  value: any
-  status: 'pass' | 'fail' | 'pending'
-}
-
-interface Test {
-  _id?: string
-  condition: string
-  date: string
-  status: 'pending' | 'completed' | 'overdue'
-  results?: TestResult[]
-  specificationIds?: string[]
-}
-
-interface Product {
-  _id: string
-  productName: string
-  batchNumber: string
-  dosageForm: string
-  strength: string
-  packType: string
-  tests?: Test[]
-  testsResults?: TestResult[]
-  specifications?: Specification[]
-}
+type Tab = 'results' | 'specs' | 'history'
+const fmt = (d?: string) => (d ? moment(d).format('DD/MM/YYYY') : '—')
 
 export default function TestDetails() {
   const { theme } = useTheme()
   const { productId } = useParams<{ productId: string }>()
-  const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const focusTestId = searchParams.get('testId')
   const { success, error: showError } = useToast()
   const queryClient = useQueryClient()
+  const { products, isLoading } = useProducts()
+  const [tab, setTab] = useState<Tab>('results')
+  const [editing, setEditing] = useState(false)
+  const [saving, setSaving] = useState<string | null>(null)
 
-  const [expandedTest, setExpandedTest] = useState<string | null>(null)
-  const targetTestId = searchParams.get('testId')
+  const product = useMemo(() => products.find(p => p._id === productId), [products, productId])
+  const pulls = useMemo(() => (product ? pullsForProduct(product) : []), [product])
+  const byCondition = useMemo(() => {
+    const map = new Map<string, Pull[]>()
+    for (const p of pulls) map.set(p.condition, [...(map.get(p.condition) || []), p])
+    return Array.from(map.entries())
+  }, [pulls])
+  const history = useMemo(() => (product ? editChanges(product).reverse() : []), [product])
 
-  const { data: products = [], isLoading } = useQuery({
-    queryKey: [queryKeys.get_products],
-    queryFn: async () => {
-      const response = await getProducts()
-      return response.data
-    },
-  })
-
-  const product = useMemo(() => {
-    return products.find((p: Product) => p._id === productId)
-  }, [products, productId])
-
-  const submitMutation = useMutation({
-    mutationFn: async ({ testId, results }: { testId: string, results: object }) => {
-      if (!productId) throw new Error('Product ID is missing')
-      await addTestResult(productId, testId, results)
-    },
+  const mutation = useMutation({
+    mutationFn: ({ testId, values }: { testId: string; values: Record<string, string> }) =>
+      addTestResult(productId!, testId, values),
+    onMutate: ({ testId }) => setSaving(testId),
     onSuccess: () => {
-      success('Results submitted successfully!')
+      success('Results saved')
       queryClient.invalidateQueries({ queryKey: [queryKeys.get_products] })
-      setExpandedTest(null)
-      // Clear local state for this test is handled by the hook/rendering cycle via query invalidation
     },
-    onError: (err) => {
-      showError('Failed to submit results. Please try again.')
-      console.error(err)
-    }
+    onError: () => showError('Failed to save results. Please try again.'),
+    onSettled: () => setSaving(null),
   })
 
-  const getTestStatus = (test: Test): 'pending' | 'completed' | 'overdue' => {
-    if (test.results && test.results.length > 0) return 'completed'
-    
-    const testDate = moment(test.date)
-    const now = moment().startOf('day')
-
-    if (testDate.isBefore(now)) return 'overdue'
-    return 'pending'
-  }
-
-  type EnrichedTest = Test & {
-    key: string
-    period: string
-    momentDate: moment.Moment
-    computedStatus: 'pending' | 'completed' | 'overdue'
-  }
-
-  const groupedTests = useMemo((): { upcoming: EnrichedTest[], past: EnrichedTest[] } => {
-    if (!product?.tests) return { upcoming: [], past: [] }
-
-    const now = moment().startOf('day')
-    const periodById = new Map<string, string>()
-    for (const entries of testsByCondition(product as unknown as FullProduct).values()) {
-      for (const { test, period } of entries) if (test._id) periodById.set(test._id, period)
-    }
-    const tests: EnrichedTest[] = product.tests.map((t: Test, index: number) => {
-      // Filter results that belong to this specific test ID
-      const resultsForTest = product.testsResults?.filter((r: any) => r.testId === t._id) || []
-      
-      const testWithResults = {
-        ...t,
-        results: resultsForTest
-      }
-
-      return {
-        ...testWithResults,
-        key: `${t.condition}-${t.date}-${index}`,
-        period: (t._id && periodById.get(t._id)) || '',
-        momentDate: moment(t.date),
-        computedStatus: getTestStatus(testWithResults as Test)
-      }
-    })
-
-    return {
-      upcoming: tests
-        .filter((t: EnrichedTest) => t.momentDate.isSameOrAfter(now) && t.computedStatus !== 'completed')
-        .sort((a: EnrichedTest, b: EnrichedTest) => a.momentDate.diff(b.momentDate)),
-      past: tests
-        .filter((t: EnrichedTest) => t.momentDate.isBefore(now) || t.computedStatus === 'completed')
-        .sort((a: EnrichedTest, b: EnrichedTest) => b.momentDate.diff(a.momentDate))
-    }
-  }, [product])
-
-  // Deep-link from the Withdrawal Schedule: focus on just that one test.
-  const targetTest = useMemo(
-    () => (targetTestId ? [...groupedTests.upcoming, ...groupedTests.past].find(t => t._id === targetTestId) : undefined),
-    [targetTestId, groupedTests]
-  )
-
-  if (isLoading) {
-    return (
-      <div
-        className="min-h-screen flex items-center justify-center"
-        style={{ backgroundColor: theme.colors.background }}
-      >
-        <div className="animate-pulse flex flex-col items-center gap-4">
-          <Beaker size={48} style={{ color: theme.colors.primary }} className="animate-bounce" />
-          <p style={{ color: theme.colors.textSecondary }}>Loading test details...</p>
-        </div>
-      </div>
-    )
-  }
+  if (isLoading) return <LoadingSpinner fullScreen={false} size="md" loadingLabel="Opening batch record..." />
 
   if (!product) {
     return (
-      <div
-        className="min-h-screen flex items-center justify-center"
-        style={{ backgroundColor: theme.colors.background }}
-      >
-        <Card className="p-8 text-center max-w-md">
-          <AlertCircle size={48} className="mx-auto mb-4" style={{ color: theme.colors.error }} />
-          <h2 className="text-xl font-semibold mb-2" style={{ color: theme.colors.text }}>
-            Product Not Found
-          </h2>
-          <p className="mb-6" style={{ color: theme.colors.textSecondary }}>
-            The product you're looking for doesn't exist or has been removed.
-          </p>
-          <Button variant="primary" onClick={() => navigate(ROUTE_PATHS.DASHBOARD)}>
-            <ArrowLeft size={16} />
-            Back to Dashboard
-          </Button>
-        </Card>
+      <div className="mx-auto mt-20 max-w-md rounded-2xl border p-8 text-center" style={{ borderColor: theme.colors.border, backgroundColor: theme.colors.paper }}>
+        <AlertCircle size={40} className="mx-auto mb-3" style={{ color: theme.colors.error }} />
+        <h2 className="mb-2 text-xl font-semibold">Batch not found</h2>
+        <Link to={ROUTE_PATHS.PRODUCTS_UNDER_TESTING} style={{ color: theme.colors.primary }}>Back to batches</Link>
       </div>
     )
   }
 
+  const next = pulls.find(p => !p.result)
+  const nextTrend = next ? trendingSpecs(product, next.condition) : []
+  const facts: [string, string | undefined][] = [
+    ['Dosage form', product.dosageForm], ['Pack', product.packType], ['Batch size', product.batchSize],
+    ['Manufactured', fmt(product.manufacturingDate)], ['Stability start', fmt(product.stabilityDate)], ['Expiry', fmt(product.expiryDate)],
+  ]
+  const specs = product.specifications || []
+  const tabs: [Tab, string][] = [['results', 'Results'], ['specs', `Specifications (${specs.length})`], ['history', `Edit history${history.length ? ` (${history.length})` : ''}`]]
+
   return (
-    <div
-      className="flex-1 pb-32"
-      style={{ backgroundColor: theme.colors.background }}
-    >
-      {/* Hero Header */}
-      <div
-        className="relative overflow-hidden"
-        style={{
-          background: `linear-gradient(135deg, ${theme.colors.primary}15 0%, ${theme.colors.background} 100%)`
-        }}
-      >
-        <div className="max-w-6xl mx-auto px-6 py-8">
-          {/* Back Button */}
-          <Button
-            variant="ghost"
-            size="lg"
-            className="mb-6 font-bold"
-            onClick={() => navigate(ROUTE_PATHS.DASHBOARD)}
-          >
-            <ArrowLeft size={20} />
-            Back to Dashboard
-          </Button>
-
-          {/* Product Info */}
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-            <div>
-              <div className="flex items-center gap-3 mb-2">
-                <div
-                  className="p-2 rounded-lg"
-                  style={{ backgroundColor: `${theme.colors.primary}20` }}
-                >
-                  <Beaker size={24} style={{ color: theme.colors.primary }} />
-                </div>
-                <span
-                  className="text-sm font-medium px-3 py-1 rounded-full"
-                  style={{
-                    backgroundColor: theme.colors.surfaceVariant,
-                    color: theme.colors.textSecondary
-                  }}
-                >
-                  Batch: {product.batchNumber}
-                </span>
-              </div>
-              <h1
-                className="text-3xl md:text-4xl font-bold"
-                style={{ color: theme.colors.text }}
+    <div className="mx-auto flex w-full max-w-[1280px] flex-wrap gap-8 px-8 py-7">
+      <div className="flex min-w-0 flex-[999_1_640px] flex-col gap-7">
+        <section className="flex flex-col gap-3">
+          <Breadcrumb items={[{ label: 'Batches', to: ROUTE_PATHS.PRODUCTS_UNDER_TESTING }, { label: product.productName }, { label: product.batchNumber }]} />
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="m-0 text-[34px] font-semibold">{product.productName}</h1>
+            <MonoChip>{product.batchNumber}</MonoChip>
+            {history.length > 0 && (
+              <Pill title={`Last updated ${product.updatedAt ? moment(product.updatedAt).format('DD/MM/YYYY HH:mm') : ''}`}>
+                Edited · {history[0].at.format('DD/MM/YYYY')}
+              </Pill>
+            )}
+            <div className="ml-auto flex gap-2 print:hidden">
+              <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>Edit basic info</Button>
+              <Link
+                to={`/product/${product._id}/report`}
+                className="flex items-center rounded-pill px-4 py-1.5 text-sm font-semibold"
+                style={{ backgroundColor: theme.colors.primary, color: theme.colors.onPrimary }}
               >
-                {product.productName}
-              </h1>
-              <div className="flex flex-wrap gap-4 mt-3" style={{ color: theme.colors.textSecondary }}>
-                <span>{product.dosageForm}</span>
-                <span>•</span>
-                <span>{product.strength}</span>
-                <span>•</span>
-                <span>{product.packType}</span>
-              </div>
-            </div>
-
-            {/* Quick Stats */}
-            <div className="flex gap-4">
-              <div
-                className="text-center px-6 py-3 rounded-xl"
-                style={{ backgroundColor: theme.colors.surface, border: `1px solid ${theme.colors.border}` }}
-              >
-                <p className="text-2xl font-bold" style={{ color: theme.colors.primary }}>
-                  {groupedTests.upcoming.length}
-                </p>
-                <p className="text-xs" style={{ color: theme.colors.textSecondary }}>Upcoming</p>
-              </div>
-              <div
-                className="text-center px-6 py-3 rounded-xl"
-                style={{ backgroundColor: theme.colors.surface, border: `1px solid ${theme.colors.border}` }}
-              >
-                <p className="text-2xl font-bold" style={{ color: theme.colors.success }}>
-                  {groupedTests.past.filter((t: EnrichedTest) => t.computedStatus === 'completed').length}
-                </p>
-                <p className="text-xs" style={{ color: theme.colors.textSecondary }}>Completed</p>
-              </div>
+                Stability report
+              </Link>
             </div>
           </div>
-        </div>
-      </div>
+          <dl className="m-0 grid grid-cols-3 gap-3 text-[13px] lg:grid-cols-6">
+            {facts.map(([k, v]) => (
+              <div key={k}>
+                <dt style={{ color: theme.colors.textSecondary }}>{k}</dt>
+                <dd className="m-0 mt-0.5 font-medium">{v || '—'}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
 
-      {/* Tests Content */}
-      <div className="max-w-6xl mx-auto px-6 py-8 space-y-8">
-
-        {targetTestId ? (
-          /* Deep-link from Withdrawal Schedule: just the due test's input, nothing else */
-          <section>
-            <h2
-              className="text-xl font-semibold mb-4 flex items-center gap-2"
-              style={{ color: theme.colors.text }}
+        <div role="tablist" aria-label="Batch sections" className="flex gap-1 border-b" style={{ borderColor: theme.colors.border }}>
+          {tabs.map(([id, label]) => (
+            <button
+              key={id}
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className="h-11 px-3.5 text-sm"
+              style={{
+                borderBottom: `2px solid ${tab === id ? theme.colors.primary : 'transparent'}`,
+                color: tab === id ? theme.colors.text : theme.colors.textSecondary,
+                fontWeight: tab === id ? 600 : 400,
+              }}
             >
-              <Clock size={20} style={{ color: theme.colors.warning }} />
-              Enter Result
-            </h2>
+              {label}
+            </button>
+          ))}
+        </div>
 
-            {targetTest ? (
-              <TestCard
-                key={targetTest.key}
-                test={targetTest}
-                isUpcoming={targetTest.computedStatus !== 'completed'}
-                expandedTest={targetTest.key}
-                onToggleExpand={() => {}}
-                specifications={product.specifications || []}
-                onSubmit={(results) => submitMutation.mutate({ testId: targetTest._id!, results })}
-                isSubmitting={submitMutation.isPending}
-              />
-            ) : (
-              <Card className="p-8 text-center">
-                <AlertCircle size={48} className="mx-auto mb-3" style={{ color: theme.colors.error }} />
-                <p style={{ color: theme.colors.textSecondary }}>Test not found.</p>
-              </Card>
-            )}
-          </section>
-        ) : (
+        {tab === 'results' && (
           <>
-            {/* Upcoming Tests */}
-            <section>
-              <h2
-                className="text-xl font-semibold mb-4 flex items-center gap-2"
-                style={{ color: theme.colors.text }}
-              >
-                <Clock size={20} style={{ color: theme.colors.warning }} />
-                Upcoming Tests
-                <span
-                  className="text-sm font-normal ml-2 px-2 py-0.5 rounded-full"
-                  style={{ backgroundColor: theme.colors.surfaceVariant, color: theme.colors.textSecondary }}
-                >
-                  {groupedTests.upcoming.length}
-                </span>
-              </h2>
-
-              {groupedTests.upcoming.length > 0 ? (
-                <div className="space-y-3">
-                  {groupedTests.upcoming.map((test: EnrichedTest) => (
-                    <TestCard
-                      key={test.key}
-                      test={test}
-                      isUpcoming={true}
-                      expandedTest={expandedTest}
-                      onToggleExpand={(key) => setExpandedTest(prev => prev === key ? null : key)}
-                      specifications={product.specifications || []}
-                      onSubmit={(results) => submitMutation.mutate({ testId: test._id!, results })}
-                      isSubmitting={submitMutation.isPending}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <Card className="p-8 text-center">
-                  <CheckCircle2 size={48} className="mx-auto mb-3" style={{ color: theme.colors.success }} />
-                  <p style={{ color: theme.colors.textSecondary }}>
-                    No upcoming tests scheduled.
-                  </p>
-                </Card>
-              )}
-            </section>
-
-            {/* Past Tests */}
-            {groupedTests.past.length > 0 && (
-              <section>
-                <h2
-                  className="text-xl font-semibold mb-4 flex items-center gap-2"
-                  style={{ color: theme.colors.text }}
-                >
-                  <CheckCircle2 size={20} style={{ color: theme.colors.success }} />
-                  Past Tests
-                  <span
-                    className="text-sm font-normal ml-2 px-2 py-0.5 rounded-full"
-                    style={{ backgroundColor: theme.colors.surfaceVariant, color: theme.colors.textSecondary }}
-                  >
-                    {groupedTests.past.length}
-                  </span>
-                </h2>
-
-                <div className="space-y-3">
-                  {groupedTests.past.map((test: EnrichedTest) => (
-                    <TestCard
-                      key={test.key}
-                      test={test}
-                      isUpcoming={false}
-                      expandedTest={expandedTest}
-                      onToggleExpand={(key) => setExpandedTest(prev => prev === key ? null : key)}
-                      specifications={product.specifications || []}
-                      onSubmit={() => {}}
-                      isSubmitting={false}
-                    />
-                  ))}
-                </div>
-              </section>
+            {byCondition.length > 0 ? <PullTimeline byCondition={byCondition} /> : (
+              <p style={{ color: theme.colors.textSecondary }}>No pulls scheduled for this batch.</p>
+            )}
+            {specs.length === 0 ? (
+              <div className="rounded-xl border p-5 text-sm" style={{ borderColor: theme.colors.warning, color: theme.colors.text }}>
+                This batch has no specifications yet, so there is nothing to record. Add them from{' '}
+                <button className="font-semibold underline" style={{ color: theme.colors.primary }} onClick={() => setEditing(true)}>Edit basic info</button>.
+              </div>
+            ) : (
+              byCondition.map(([condition, list]) => (
+                <ResultsGrid
+                  key={condition}
+                  condition={condition}
+                  pulls={list}
+                  specifications={specs}
+                  focusTestId={focusTestId}
+                  saving={saving}
+                  onSave={(testId, values) => mutation.mutate({ testId, values })}
+                />
+              ))
             )}
           </>
         )}
-      </div>
-    </div>
-  )
-}
 
-interface TestCardProps {
-  test: any // EnrichedTest
-  isUpcoming: boolean
-  expandedTest: string | null
-  onToggleExpand: (key: string) => void
-  specifications: Specification[]
-  onSubmit: (results: Record<string, string>) => void
-  isSubmitting: boolean
-}
-
-function TestCard({ 
-  test, 
-  isUpcoming, 
-  expandedTest, 
-  onToggleExpand, 
-  specifications,
-  onSubmit, 
-  isSubmitting 
-}: TestCardProps) {
-  const { theme } = useTheme()
-  
-  const getStatusConfig = (status: string) => {
-    switch (status) {
-      case 'completed':
-        return {
-          icon: CheckCircle2,
-          color: theme.colors.success,
-          bgColor: `${theme.colors.success}15`,
-          label: 'Completed'
-        }
-      case 'overdue':
-        return {
-          icon: AlertCircle,
-          color: theme.colors.error,
-          bgColor: `${theme.colors.error}15`,
-          label: 'Overdue'
-        }
-      default:
-        return {
-          icon: Clock,
-          color: theme.colors.warning,
-          bgColor: `${theme.colors.warning}15`,
-          label: 'Pending'
-        }
-    }
-  }
-
-  const statusConfig = getStatusConfig(test.computedStatus)
-  const StatusIcon = statusConfig.icon
-  const isExpanded = expandedTest === test.key
-  const applicableSpecs: Specification[] = test.specificationIds
-    ? specifications.filter(s => test.specificationIds.includes(s.id))
-    : specifications
-
-  return (
-    <Card
-      padding="none"
-      id={`test-${test.key}`}
-      className="overflow-hidden transition-all duration-300"
-      style={{
-        borderLeft: `4px solid ${statusConfig.color}`,
-      }}
-    >
-      {/* Test Header */}
-      <div
-        className="p-4 cursor-pointer flex items-center justify-between gap-4 hover:bg-opacity-50 transition-colors"
-        style={{ backgroundColor: isExpanded ? theme.colors.surfaceVariant : 'transparent' }}
-        onClick={() => onToggleExpand(test.key)}
-      >
-        <div className="flex items-center gap-4">
-          <div
-            className="p-2 rounded-lg"
-            style={{ backgroundColor: statusConfig.bgColor }}
-          >
-            <StatusIcon size={20} style={{ color: statusConfig.color }} />
+        {tab === 'specs' && (
+          <div className="overflow-x-auto rounded-xl border" style={{ borderColor: theme.colors.border, backgroundColor: theme.colors.paper }}>
+            <table className="w-full text-[13px]">
+              <thead>
+                <tr style={{ color: theme.colors.textSecondary }}>
+                  {['#', 'Test', 'Acceptance', 'Reference'].map(h => <th key={h} className="px-3 py-2.5 text-left text-xs font-semibold">{h}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {specs.map((s, i) => (
+                  <tr key={s.id} className="border-t" style={{ borderColor: theme.colors.border }}>
+                    <td className="px-3 py-2.5 font-mono" style={{ color: theme.colors.textSecondary }}>{i + 1}</td>
+                    <td className="px-3 py-2.5 font-medium">{s.testName}</td>
+                    <td className="px-3 py-2.5">{specRangeLabel(s)}</td>
+                    <td className="px-3 py-2.5">{s.reference || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="font-semibold" style={{ color: theme.colors.text }}>
-                {test.period ? `${test.period} · ` : ''}{formatCondition(test.condition)}
-              </h3>
-              <span
-                className="text-xs px-2 py-0.5 rounded-full font-medium"
-                style={{
-                  backgroundColor: statusConfig.bgColor,
-                  color: statusConfig.color
-                }}
-              >
-                {statusConfig.label}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 mt-1" style={{ color: theme.colors.textSecondary }}>
-              <Calendar size={14} />
-              <span className="text-sm">
-                {test.momentDate.format('MMMM DD, YYYY')}
-              </span>
-              <span className="text-sm opacity-60">
-                ({test.momentDate.fromNow()})
-              </span>
-            </div>
-          </div>
-        </div>
+        )}
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            className="p-2!"
-            onClick={(e) => {
-              e.stopPropagation()
-              onToggleExpand(test.key)
-            }}
-          >
-            {isExpanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
-          </Button>
-        </div>
-      </div>
-
-      {/* Expanded Content */}
-      {isExpanded && (
-        <div
-          className="border-t p-4 animate-fadeIn"
-          style={{ borderColor: theme.colors.border, backgroundColor: theme.colors.surface }}
-        >
-          {test.computedStatus === 'completed' ? (
-            <SubmittedResultsView
-              result={
-                (test.results as unknown as SubmittedResult[] || []).reduce<SubmittedResult | null>(
-                  (latest, r) => (!latest || moment(r.createdAt).isAfter(latest.createdAt) ? r : latest),
-                  null
-                ) || { testId: test._id || '' }
-              }
-              specifications={applicableSpecs}
-            />
-          ) : isUpcoming ? (
-            <TestResultForm 
-              specifications={applicableSpecs} 
-              onSubmit={onSubmit}
-              isSubmitting={isSubmitting}
-            />
+        {tab === 'history' && (
+          history.length === 0 ? (
+            <p className="text-sm" style={{ color: theme.colors.textSecondary }}>Basic info hasn't been edited since this batch was registered.</p>
           ) : (
-            <div className="text-center py-4" style={{ color: theme.colors.textSecondary }}>
-              <Clock size={24} className="mx-auto mb-2 opacity-50" />
-              <p>This test is overdue. Please enter results as soon as possible.</p>
-              <div className="mt-4">
-                <TestResultForm 
-                  specifications={applicableSpecs} 
-                  onSubmit={onSubmit}
-                  isSubmitting={isSubmitting}
-                />
+            <ol className="flex flex-col gap-4">
+              {history.map((h, i) => (
+                <li key={i} className="rounded-xl border p-4 text-[13px]" style={{ borderColor: theme.colors.border, backgroundColor: theme.colors.paper }}>
+                  <div className="mb-2 font-mono text-xs" style={{ color: theme.colors.textSecondary }}>{h.at.format('DD/MM/YYYY HH:mm')}</div>
+                  {h.changes.map((c, j) => (
+                    <div key={j}>
+                      <span className="font-medium">{c.field}</span>{' '}
+                      <s style={{ color: theme.colors.muted }}>{c.from}</s> → {c.to}
+                    </div>
+                  ))}
+                </li>
+              ))}
+            </ol>
+          )
+        )}
+      </div>
+
+      <aside aria-label="Batch activity" className="flex min-w-0 flex-[1_1_260px] flex-col gap-4">
+        <div className="rounded-2xl border p-4" style={{ borderColor: theme.colors.border, backgroundColor: theme.colors.paper }}>
+          <h2 className="mb-1.5 text-[17px] font-semibold">Next pull</h2>
+          {next ? (
+            <>
+              <div className="text-[22px] font-semibold" style={{ color: next.status === 'overdue' ? theme.colors.error : theme.colors.text }}>
+                {next.date.format('DD MMM YYYY')}
               </div>
+              <div className="mt-0.5 text-[13px]" style={{ color: theme.colors.textSecondary }}>
+                {next.period} · {formatCondition(next.condition)} · specs {next.specNumbers.join(', ')}
+              </div>
+              {next.status === 'overdue' && <div className="mt-2"><Pill tone="error">Overdue {moment().diff(next.date, 'days')} days</Pill></div>}
+              {nextTrend.length > 0 && (
+                <div className="mt-2 text-xs" style={{ color: theme.colors.warning }}>
+                  Trending toward limit: {nextTrend.join(', ')}
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="text-[13px]" style={{ color: theme.colors.textSecondary }}>Every scheduled pull has a result.</div>
+          )}
+        </div>
+        <div className="rounded-2xl border p-4" style={{ borderColor: theme.colors.border, backgroundColor: theme.colors.paper }}>
+          <h2 className="mb-3 text-[17px] font-semibold">Changes to basic info</h2>
+          {history.length === 0 ? (
+            <div className="text-[13px]" style={{ color: theme.colors.textSecondary }}>No edits yet.</div>
+          ) : (
+            <div className="flex flex-col gap-2.5 text-[13px]">
+              {history.slice(0, 4).flatMap((h, i) => h.changes.map((c, j) => (
+                <div key={`${i}-${j}`}>
+                  <div className="text-xs" style={{ color: theme.colors.textSecondary }}>{h.at.format('DD/MM/YYYY HH:mm')}</div>
+                  {c.field} <s style={{ color: theme.colors.muted }}>{c.from}</s> → {c.to}
+                </div>
+              )))}
             </div>
           )}
         </div>
+      </aside>
+
+      {editing && (
+        <EditProductModal product={product as unknown as EditableProduct} onClose={() => setEditing(false)} />
       )}
-    </Card>
+    </div>
   )
 }
-

@@ -14,12 +14,12 @@ export default function WithdrawalList() {
   const monthEnd = targetMonth.clone().endOf('month')
 
   return (
-    <div className="min-h-full p-8 pb-32" style={{ backgroundColor: theme.colors.background }}>
-      <div className="max-w-6xl mx-auto space-y-6">
+    <div className="min-h-full px-8 py-8 pb-24">
+      <div className="mx-auto max-w-[1280px] space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold mb-2" style={{ color: theme.colors.text }}>
-              Monthly Withdrawal List
+            <h1 className="text-[34px] font-semibold mb-1" style={{ color: theme.colors.text }}>
+              Withdrawals
             </h1>
             <p style={{ color: theme.colors.textSecondary }}>
               {monthStart.format('DD/MM/YYYY')} - {monthEnd.format('DD/MM/YYYY')}

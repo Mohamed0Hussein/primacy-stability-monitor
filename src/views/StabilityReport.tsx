@@ -13,6 +13,7 @@ import { getProducts } from '../utils/api/products'
 import { queryKeys } from '../constants/query_keys'
 import ROUTE_PATHS from '../constants/route_paths'
 import { printSection } from '../utils/print'
+import { Breadcrumb } from '../design/Breadcrumb'
 
 interface TestEntry {
   _id?: string
@@ -85,11 +86,10 @@ export default function StabilityReport() {
     <div className="min-h-full p-8 pb-32 w-full" style={{ backgroundColor: theme.colors.background }}>
       <div className="w-full space-y-6">
         <div className="print:hidden">
-          <Button variant="ghost" onClick={() => navigate(-1)} className="mb-3 flex items-center gap-2">
-            <ArrowLeft size={16} />
-            Back
-          </Button>
-          <h1 className="text-2xl font-bold" style={{ color: theme.colors.text }}>
+          <div className="mb-3">
+            <Breadcrumb items={[{ label: 'Batches', to: ROUTE_PATHS.PRODUCTS_UNDER_TESTING }, { label: product.batchNumber || '—', to: `/product/${product._id}/tests` }, { label: 'Stability report' }]} />
+          </div>
+          <h1 className="text-[30px] font-semibold" style={{ color: theme.colors.text }}>
             Stability Report — {product.productName}
           </h1>
           <p className="text-sm mt-1" style={{ color: theme.colors.textSecondary }}>
