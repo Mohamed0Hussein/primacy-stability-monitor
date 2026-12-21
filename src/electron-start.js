@@ -79,6 +79,22 @@ function createWindow() {
     mainWindow.loadURL("http://localhost:5173");
   }
 
+  // The app menu is hidden in installed builds, which also removes the usual
+  // DevTools shortcuts. Keep F12 / Ctrl+Shift+I working for troubleshooting.
+  mainWindow.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return;
+    const key = input.key.toLowerCase();
+    const devtools = key === 'f12' || ((input.control || input.meta) && input.shift && key === 'i');
+    if (devtools) {
+      mainWindow.webContents.toggleDevTools();
+      event.preventDefault();
+    }
+  });
+
+  mainWindow.webContents.on('did-fail-load', (_event, code, description, url) => {
+    logError('did-fail-load', new Error(`${code} ${description} ${url}`));
+  });
+
   mainWindow.webContents.on('render-process-gone', (_event, details) => {
     logError('render-process-gone', new Error(`reason: ${details.reason}, exitCode: ${details.exitCode}`));
     if (details.reason !== 'clean-exit') mainWindow?.reload();
