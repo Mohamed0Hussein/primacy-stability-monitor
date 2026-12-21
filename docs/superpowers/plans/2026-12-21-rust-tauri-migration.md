@@ -3,6 +3,52 @@
 Status: **proposal, nothing built yet.** Goal: lower CPU and memory use, and
 much smaller installers and updates, without rewriting the app.
 
+## 0. Phase 0 results (measured 2026-12-21)
+
+**Setup:**
+- the v1.2.4 production build (`main`), run in the real Electron 33 binary
+  with the app's own preload
+- in a Linux container (4 cores, Xvfb, software rendering) with sample data
+- CPU read per process from `/proc`
+- the Windows numbers will differ, especially on the GPU side
+
+| Scenario | 7 products | 210 products |
+|---|---|---|
+| Idle on dashboard / withdrawals / batch page (30 s each) | 0–0.3% of one core | 0–0.3% |
+| Idle on login screen (30 s) | 0.7% | n/a |
+| Startup to dashboard rendered | ~0.5 s | ~0.5 s |
+| Restore window ×10 (refetch on focus) | 10 full downloads, 1.3% CPU | 10 × 508 KB downloads, 2.8% CPU |
+| Clicking through 5 pages ×4 | 34% of one core (0.14 CPU-s per page) | 73% of one core (0.30 CPU-s per page) |
+| Memory (all 6 processes) | ~540–600 MB | ~600–710 MB |
+| **Empty Electron window, same binary** | **510 MB, 6 processes** | n/a |
+
+Cost of opening each page with 210 products, after subtracting a ~0.09 s
+baseline:
+
+| Page | CPU-s per open | Elements drawn |
+|---|---|---|
+| Withdrawals | ~0.55 | 2,599 (181 rows, 186 icons, 12,500 px tall) |
+| Products | ~0.37 | 3,621 (211 rows, 426 icons, 18,000 px tall) |
+| Batch page | ~0.15 | 345 |
+| Dashboard / report | ~0.03 | 100–260 |
+
+What the numbers mean:
+- **The app uses almost no CPU when idle.** There are no runaway timers or
+  animations; the unused `AnimatedBackground` component is dead code.
+  Switching shells won't change idle CPU.
+- **CPU is spent opening long tables.** A profile of Withdrawals shows only
+  ~100 ms of JavaScript per open; the rest is the browser laying out and
+  painting thousands of rows. That cost is the same in Electron and in
+  Tauri's WebView2, so it has to be fixed in the app:
+  - `content-visibility: auto` on rows, or paging / virtual scrolling
+  - fewer icons per row
+- **Every window restore re-downloads the whole product list.** React Query
+  runs with default settings: `staleTime 0`, refetch on focus. Setting a
+  `staleTime` (e.g. 60 s) stops that.
+- **Memory and download size are where Electron costs.** An empty Electron
+  window already uses 510 MB of the app's ~550–600 MB. That part Tauri
+  removes, along with ~90% of the installer size.
+
 ## 1. Recommendation in one paragraph
 
 Replace Electron with **Tauri 2**:
