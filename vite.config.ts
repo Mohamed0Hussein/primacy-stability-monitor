@@ -36,7 +36,14 @@ export default defineConfig({
   plugins: [requireEnv(), react(), tailwindcss()],
   // Tauri (src-tauri/tauri.conf.json devUrl) expects the dev server here.
   clearScreen: false,
-  server: { port: 5173, strictPort: true },
+  server: {
+    port: 5173,
+    strictPort: true,
+    // Don't watch the Rust side: Cargo locks files in src-tauri/target while
+    // compiling, which crashes the watcher on Windows (EBUSY). Tauri watches
+    // src-tauri itself and rebuilds the shell.
+    watch: { ignored: ['**/src-tauri/**'] },
+  },
   resolve: {
     alias: {
       '@/': path.resolve(__dirname, './src'),
