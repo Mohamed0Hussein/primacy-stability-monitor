@@ -1,0 +1,31 @@
+[package]
+name = "primacy-stability-monitor"
+version = "0.0.0" # the real version comes from package.json via tauri.conf.json
+description = "Stability Monitor Application for primacy laboratories"
+authors = ["Mohamed0Hussein"]
+edition = "2021"
+
+[lib]
+name = "primacy_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# "devtools" keeps F12 / Ctrl+Shift+I working in installed builds.
+tauri = { version = "2", features = ["devtools"] }
+tauri-plugin-updater = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["time"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

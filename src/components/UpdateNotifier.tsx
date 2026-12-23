@@ -6,6 +6,7 @@ import { useToast } from '../hooks/useToast';
 import { Button } from './common/Button';
 import { Card } from './common/Card';
 import packageJson from '../../package.json';
+import { desktop } from '../platform/desktop';
 
 type Stage = { kind: 'available' | 'downloaded'; version: string }
 
@@ -16,12 +17,9 @@ export const UpdateNotifier: React.FC = () => {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    const api = window.electronAPI;
-    if (!api) return;
-
-    const offAvailable = api.onUpdateAvailable((info) => setStage({ kind: 'available', version: info.version }));
-    const offDownloaded = api.onUpdateDownloaded((info) => setStage({ kind: 'downloaded', version: info.version }));
-    const offError = api.onUpdateError((message) => showError(`Update check failed: ${message}`));
+    const offAvailable = desktop.onUpdateAvailable((info) => setStage({ kind: 'available', version: info.version }));
+    const offDownloaded = desktop.onUpdateDownloaded((info) => setStage({ kind: 'downloaded', version: info.version }));
+    const offError = desktop.onUpdateError((message) => showError(`Update check failed: ${message}`));
 
     return () => {
       offAvailable();
@@ -34,13 +32,21 @@ export const UpdateNotifier: React.FC = () => {
 
   const handleDownload = async () => {
     setBusy(true);
-    await window.electronAPI?.downloadUpdate();
-    setBusy(false);
+    try {
+      await desktop.downloadUpdate();
+    } finally {
+      // Failures arrive as an update:error event and show a toast.
+      setBusy(false);
+    }
   };
 
   const handleInstall = async () => {
     setBusy(true);
-    await window.electronAPI?.installUpdate();
+    try {
+      await desktop.installUpdate();
+    } catch {
+      setBusy(false);
+    }
   };
 
   const isDownloaded = stage.kind === 'downloaded';

@@ -12,6 +12,8 @@ jobs:
   # release instead of racing to create two.
   create-release:
     runs-on: ubuntu-latest
+    outputs:
+      release_id: ${{ steps.create.outputs.release_id }}
     steps:
       - uses: actions/checkout@v4
 
@@ -22,8 +24,19 @@ jobs:
             echo "Tag $GITHUB_REF_NAME does not match package.json ($expected)"; exit 1
           fi
 
+      # Installed apps only accept updates signed with this key pair; a release
+      # without it could never be installed by the updater.
+      - name: Updater public key must be set
+        run: |
+          if grep -q REPLACE_WITH_UPDATER_PUBLIC_KEY src-tauri/tauri.conf.json; then
+            echo "::error::Put the public key from 'npx tauri signer generate' in plugins.updater.pubkey (src-tauri/tauri.conf.json)"; exit 1
+          fi
+
       - name: Create draft release
-        run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "${GITHUB_REF_NAME#v}" --generate-notes
+        id: create
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "${GITHUB_REF_NAME#v}" --generate-notes
+          echo "release_id=$(gh release view "$GITHUB_REF_NAME" --json databaseId -q .databaseId)" >> "$GITHUB_OUTPUT"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -32,7 +45,12 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        include:
+          - os: windows-latest
+            bundles: nsis
+          # Oldest supported Ubuntu, so the AppImage runs on older distros too.
+          - os: ubuntu-22.04
+            bundles: appimage,deb
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -42,9 +60,31 @@ jobs:
           node-version: 22
           cache: npm
 
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+
       - run: npm ci
-      - run: npm run build
+
+      # Builds the web app (tauri.conf.json beforeBuildCommand), the Rust
+      # shell and the installers, signs the update bundles, and uploads them
+      # plus latest.json (what installed apps check) into the draft release.
+      - uses: tauri-apps/tauri-action@v0
+        with:
+          releaseId: ${{ needs.create-release.outputs.release_id }}
+          args: --bundles ${{ matrix.bundles }} --config src-tauri/tauri.release.conf.json
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
           VITE_FIREBASE_DATABASE_URL: ${{ secrets.VITE_FIREBASE_DATABASE_URL }}
@@ -53,20 +93,35 @@ jobs:
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
 
-      - name: Upload Windows installer
+      # Bridge for PCs still on the Electron build (v1.x): their updater only
+      # reads latest.yml, so point it at the new Tauri installer. The
+      # installer's hook (src-tauri/windows/hooks.nsh) removes the old app.
+      - name: latest.yml for Electron installs
         if: runner.os == 'Windows'
-        run: npx electron-builder --win --x64 --publish always
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Upload Linux packages
-        if: runner.os == 'Linux'
-        run: npx electron-builder --linux --x64 --publish always
+        shell: bash
+        run: |
+          exe=$(ls src-tauri/target/release/bundle/nsis/*-setup.exe | head -1)
+          name=$(basename "$exe" | tr ' ' '.')   # GitHub turns spaces in asset names into dots
+          sha=$(openssl dgst -sha512 -binary "$exe" | base64 -w0)
+          size=$(stat -c %s "$exe")
+          version=$(node -p "require('./package.json').version")
+          cat > latest.yml <<YML
+          version: $version
+          files:
+            - url: $name
+              sha512: $sha
+              size: $size
+          path: $name
+          sha512: $sha
+          releaseDate: '$(date -u +%Y-%m-%dT%H:%M:%S.000Z)'
+          YML
+          cat latest.yml
+          gh release upload "$GITHUB_REF_NAME" latest.yml --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   # Only once every file is uploaded does the release go public — installed
-  # apps never see a release that is missing latest.yml or the installer.
+  # apps never see a release that is missing latest.json or the installer.
   publish-release:
     needs: build
     runs-on: ubuntu-latest

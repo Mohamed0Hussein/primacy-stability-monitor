@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "What the app's own page may do: core APIs (events) only. The app's commands are allowed by default.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

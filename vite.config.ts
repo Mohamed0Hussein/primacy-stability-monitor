@@ -34,6 +34,9 @@ function requireEnv(): Plugin {
 export default defineConfig({
   base: './',
   plugins: [requireEnv(), react(), tailwindcss()],
+  // Tauri (src-tauri/tauri.conf.json devUrl) expects the dev server here.
+  clearScreen: false,
+  server: { port: 5173, strictPort: true },
   resolve: {
     alias: {
       '@/': path.resolve(__dirname, './src'),

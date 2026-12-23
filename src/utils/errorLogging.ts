@@ -1,6 +1,8 @@
+import { desktop } from '../platform/desktop';
+
 function send(source: string, message: string, stack?: string) {
   try {
-    window.electronAPI?.logError({ source, message, stack });
+    desktop.logError({ source, message, stack });
   } catch {
     // logging must never throw
   }

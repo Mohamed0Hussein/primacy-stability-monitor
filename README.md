@@ -2,7 +2,7 @@
 
 A Windows desktop application for managing pharmaceutical stability testing programs. Lab staff register a drug product batch — dosage form, strength, pack type, and ICH storage conditions (accelerated / long-term at 5°C, 25°C, 30°C, 40°C) — and the app automatically generates the schedule of future withdrawal/test dates. Technicians later record test results against defined specifications, with automatic pass/out-of-limits validation.
 
-Built with React, TypeScript, and Electron, backed by a companion Express/MongoDB API (private repository).
+Built with React, TypeScript, and Tauri (Rust), backed by a companion Express/MongoDB API (private repository).
 
 ## Features
 
@@ -20,9 +20,9 @@ Built with React, TypeScript, and Electron, backed by a companion Express/MongoD
 
 | Layer | Technology |
 |---|---|
-| UI | React 19, TypeScript, Tailwind CSS 4, React Router 7 (`HashRouter`, required for Electron's `file://` loading) |
+| UI | React 19, TypeScript, Tailwind CSS 4, React Router 7 (`HashRouter`) |
 | Data | TanStack Query 5, Axios |
-| Desktop shell | Electron 33, electron-builder (NSIS installer), electron-updater |
+| Desktop shell | Tauri 2 (Rust, system web view: WebView2 on Windows, WebKitGTK on Linux), NSIS installer, signed auto-updates via tauri-plugin-updater |
 | Auth | Firebase Authentication (identity) + backend-issued JWT (API authorization) |
 | Backend | Node.js, Express, MongoDB/Mongoose (separate, private repository) |
 
@@ -54,20 +54,21 @@ VITE_FIREBASE_APP_ID=
 
 ### Running in development
 
+Needs [Rust](https://rustup.rs) and, on Linux, `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev`. Windows 10/11 already has WebView2.
+
 ```bash
-npm run dev        # Vite dev server at http://localhost:5173
-npm run electron   # in a second terminal, launches the Electron shell pointed at the dev server
+npm run dev:desktop   # starts Vite and opens the desktop app pointed at it (hot reload)
+npm run dev           # Vite only, in a browser at http://localhost:5173 (desktop features are no-ops)
 ```
 
 ### Building
 
 ```bash
 npm run build   # type-check + production web build (dist/)
-npm run dist    # build + package a Windows installer (release/), no publish
-npm run release # build + package + publish a new GitHub release
+npm run dist    # web build + Rust shell + installers in src-tauri/target/release/bundle/ (no publish)
 ```
 
-`npm run release` requires a `GH_TOKEN` environment variable with write access to this repository (used by electron-builder to create the release and upload the installer, blockmap, and `latest.yml` — the last of which is what lets installed copies of the app detect the update).
+Releases are built by GitHub Actions (see Releasing), not from a PC.
 
 ## Project structure
 
@@ -82,23 +83,23 @@ src/
   hooks/             useTheme, useAuth, useToast
   utils/             Axios instance, auth helpers, API calls
   constants/         Route paths, query keys, stability conditions, specification options
-  electron-start.js  Electron main process (window creation, auto-update wiring)
-  preload.js         contextBridge API exposed to the renderer
+  platform/desktop.ts  The only bridge to the desktop shell (updates, error log, print, DevTools)
+src-tauri/
+  src/lib.rs        Window, commands, auto-update
+  src/error_log.rs  error.log writer (trimmed at 2 MB)
+  tauri.conf.json   App id, window, bundle and updater settings
+  windows/hooks.nsh Installer hook that removes the old Electron version
 ```
-
-## Releasing a new version
-
-1. Bump `version` in `package.json`.
-2. Commit, tag (`git tag vX.Y.Z`), and push both (`git push origin main --tags`) — the tag must exist on GitHub *before* publishing, or release creation fails.
-3. Run `npm run release` with `GH_TOKEN` set.
-
-Every installed copy checks for updates on launch and prompts the user before downloading or installing — no separate distribution step is needed beyond publishing the release.
 
 ## Releasing
 
 1. Bump `version` in `package.json` and commit.
 2. `git tag vX.Y.Z && git push origin vX.Y.Z`
 
-GitHub Actions creates a draft release, builds the Windows installer and the Linux AppImage/deb in parallel into it (plus the `latest*.yml` update metadata), then publishes it once every file is uploaded. The tag must match the `package.json` version. Installed apps pick the update up within a few hours. `npm run release:win` from a PC still works but now uploads to a draft, which you publish on GitHub.
+GitHub Actions creates a draft release, builds the Windows installer and the Linux AppImage/deb in parallel into it, signs the update bundles, uploads `latest.json` (what installed apps check) and a `latest.yml` (so PCs still on the old Electron build move over), then publishes it once every file is uploaded. The tag must match the `package.json` version. Installed apps pick the update up within a few hours.
 
-Errors are logged to `error.log` in the app's logs folder (Windows: `%APPDATA%\Primacy Stability Monitor\logs`).
+Release secrets (Settings → Secrets and variables → Actions):
+- `VITE_FIREBASE_*`: the Firebase web config from `.env`.
+- `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: from `npx tauri signer generate -w ~/.tauri/primacy.key`. Its public key goes in `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`. **Back the private key up offline: without it, installed apps can never update again.**
+
+Errors are logged to `error.log` in the app's log folder (Windows: `%LOCALAPPDATA%\com.primacy.stabilitymonitor\logs`, Linux: `~/.local/share/com.primacy.stabilitymonitor/logs`). F12 or Ctrl+Shift+I opens DevTools, also in installed builds.

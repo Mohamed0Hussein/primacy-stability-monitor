@@ -2,8 +2,10 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import { StartupError } from './components/StartupError'
 import { installGlobalErrorHandlers } from './utils/errorLogging'
+import { desktop, installDevtoolsShortcut } from './platform/desktop'
 
 installGlobalErrorHandlers()
+installDevtoolsShortcut()
 
 const root = createRoot(document.getElementById('root')!)
 
@@ -14,6 +16,6 @@ import('./App.tsx')
   .then(({ default: App }) => root.render(<App />))
   .catch((err: unknown) => {
     const error = err instanceof Error ? err : new Error(String(err))
-    window.electronAPI?.logError?.({ source: 'startup', message: error.message, stack: error.stack })
+    desktop.logError({ source: 'startup', message: error.message, stack: error.stack })
     root.render(<StartupError message={error.message} />)
   })
