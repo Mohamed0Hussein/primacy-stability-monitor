@@ -1,8 +1,7 @@
 # Primacy Stability Monitor: notes for Claude
 
 Tauri 2 (Rust shell in `src-tauri/`), React 19, Vite and Tailwind v4 desktop app.
-It moved from Electron to Tauri on branch `main-8hpuwu` (v2.0.0 not yet released;
-`main` and v1.2.4 are still Electron). The API is the separate
+It moved from Electron to Tauri in v2.0.0; v1.x releases were Electron. The API is the separate
 `Mohamed0Hussein/primacy-backend` repo (Express, MongoDB, on Vercel at
 `https://primacy-backend.vercel.app/api`).
 

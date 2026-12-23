@@ -1,6 +1,6 @@
 # Plan: move the desktop shell from Electron to Rust (Tauri 2)
 
-Status: **phases 1–5 and 7 done in code on `main-8hpuwu` (2026-12-23), not released.** Phase 6's bridge is written but untested on a real Windows PC. Goal: lower CPU and memory use, and
+Status: **phases 1–5 and 7 done; merged to `main` as v2.0.0.** Phase 6's bridge is written but untested on a real Windows PC. Goal: lower CPU and memory use, and
 much smaller installers and updates, without rewriting the app.
 
 ## 0. Phase 0 results (measured 2026-12-21)
