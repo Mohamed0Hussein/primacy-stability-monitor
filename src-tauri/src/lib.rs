@@ -60,7 +60,7 @@ fn print_page(window: WebviewWindow) -> Result<(), String> {
 /// .deb installs that can't self-update) are logged, not shown, so the user
 /// isn't nagged every four hours.
 async fn check_for_updates(app: AppHandle) {
-    let result = async { Ok::<_, tauri_plugin_updater::Error>(app.updater()?.check().await?) }.await;
+    let result = async { app.updater()?.check().await }.await;
     match result {
         Ok(Some(update)) => {
             let info = UpdateInfo { version: update.version.clone() };
